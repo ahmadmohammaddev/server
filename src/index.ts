@@ -2,10 +2,13 @@
 import type { Request, Response } from "express";
 import "dotenv/config";
 import OpenAI from "openai";
+import { randomUUID } from "node:crypto";
 
 const app = express();
 const port = process.env.PORT || 3000;
 const apiKey = process.env.OPENAI_API_KEY;
+
+const conversationLastResponseId = new Map<string, string>();
 
 if (!apiKey) {
   throw new Error("Missing OPENAI_API_KEY environment variable.");
@@ -22,7 +25,7 @@ app.get("/", (req: Request, res: Response) => {
 });
 
 app.post("/api/chat", async (req: Request, res: Response) => {
-  const { prompt } = req.body ?? {};
+  const { prompt, conversationId } = req.body ?? {};
 
   if (typeof prompt !== "string" || prompt.trim().length === 0) {
     return res
@@ -31,12 +34,26 @@ app.post("/api/chat", async (req: Request, res: Response) => {
   }
 
   try {
+    const trimmedConversationId =
+      typeof conversationId === "string" ? conversationId.trim() : "";
+
+    const activeConversationId =
+      trimmedConversationId.length > 0 ? trimmedConversationId : randomUUID();
+
+    const previousResponseId =
+      conversationLastResponseId.get(activeConversationId);
+
     const response = await client.responses.create({
       model: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
       input: prompt,
       temperature: 0.2,
       max_output_tokens: 100,
+      ...(previousResponseId
+        ? { previous_response_id: previousResponseId }
+        : {}),
     });
+
+    conversationLastResponseId.set(activeConversationId, response.id);
 
     return res.json({
       message: response.output_text,
