@@ -2,7 +2,7 @@
 import type { Request, Response } from "express";
 import "dotenv/config";
 import OpenAI from "openai";
-import { randomUUID } from "node:crypto";
+import { z } from "zod";
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -20,26 +20,33 @@ const client = new OpenAI({
 
 app.use(express.json());
 
+const chatRequestSchema = z.object({
+  prompt: z
+    .string()
+    .trim()
+    .min(1, "Prompt is required.")
+    .max(1000, "Prompt must be at most 1000 characters long."),
+  conversationId: z.string().uuid(),
+});
+
 app.get("/", (req: Request, res: Response) => {
   res.send("Hello World");
 });
 
 app.post("/api/chat", async (req: Request, res: Response) => {
-  const { prompt, conversationId } = req.body ?? {};
+  const parseResult = chatRequestSchema.safeParse(req.body);
 
-  if (typeof prompt !== "string" || prompt.trim().length === 0) {
-    return res
-      .status(400)
-      .json({ error: "A non-empty prompt string is required." });
+  if (!parseResult.success) {
+    const errorDetails = parseResult.error.format();
+    return res.status(400).json({
+      errorDetails,
+    });
   }
 
+  const { prompt, conversationId } = parseResult.data;
+
   try {
-    const trimmedConversationId =
-      typeof conversationId === "string" ? conversationId.trim() : "";
-
-    const activeConversationId =
-      trimmedConversationId.length > 0 ? trimmedConversationId : randomUUID();
-
+    const activeConversationId = conversationId;
     const previousResponseId =
       conversationLastResponseId.get(activeConversationId);
 
