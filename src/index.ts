@@ -1,21 +1,11 @@
 import express from "express";
 import type { Request, Response } from "express";
 import "dotenv/config";
-import OpenAI from "openai";
 import { z } from "zod";
-import { conversationRepository } from "./repositories/conversation.repository";
+import { chatService } from "./services/chat.service";
 
 const app = express();
 const port = process.env.PORT || 3000;
-const apiKey = process.env.OPENAI_API_KEY;
-
-if (!apiKey) {
-  throw new Error("Missing OPENAI_API_KEY environment variable.");
-}
-
-const client = new OpenAI({
-  apiKey,
-});
 
 app.use(express.json());
 
@@ -45,24 +35,13 @@ app.post("/api/chat", async (req: Request, res: Response) => {
   const { prompt, conversationId } = parseResult.data;
 
   try {
-    const activeConversationId = conversationId;
-    const previousResponseId =
-      conversationRepository.getLastResponseId(activeConversationId);
-
-    const response = await client.responses.create({
-      model: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
-      input: prompt,
-      temperature: 0.2,
-      max_output_tokens: 100,
-      ...(previousResponseId
-        ? { previous_response_id: previousResponseId }
-        : {}),
+    const chatResponse = await chatService.createChatResponse({
+      prompt,
+      conversationId,
     });
 
-    conversationRepository.setLastResponseId(activeConversationId, response.id);
-
     return res.json({
-      message: response.output_text,
+      message: chatResponse.message,
     });
   } catch (error) {
     const message =
@@ -78,5 +57,3 @@ app.post("/api/chat", async (req: Request, res: Response) => {
 app.listen(port, () => {
   console.log(`Server is running on http://localhost:${port}`);
 });
-
-
