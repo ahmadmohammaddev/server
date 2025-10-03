@@ -1,9 +1,9 @@
-﻿import express from "express";
+import express from "express";
 import type { Request, Response } from "express";
 import "dotenv/config";
 import OpenAI from "openai";
 import { z } from "zod";
-import { getLastResponseId, setLastResponseId } from "./repositories/conversation.repository";
+import { conversationRepository } from "./repositories/conversation.repository";
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -47,7 +47,7 @@ app.post("/api/chat", async (req: Request, res: Response) => {
   try {
     const activeConversationId = conversationId;
     const previousResponseId =
-      getLastResponseId(activeConversationId);
+      conversationRepository.getLastResponseId(activeConversationId);
 
     const response = await client.responses.create({
       model: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
@@ -59,7 +59,7 @@ app.post("/api/chat", async (req: Request, res: Response) => {
         : {}),
     });
 
-    setLastResponseId(activeConversationId, response.id);
+    conversationRepository.setLastResponseId(activeConversationId, response.id);
 
     return res.json({
       message: response.output_text,
@@ -78,4 +78,5 @@ app.post("/api/chat", async (req: Request, res: Response) => {
 app.listen(port, () => {
   console.log(`Server is running on http://localhost:${port}`);
 });
+
 
