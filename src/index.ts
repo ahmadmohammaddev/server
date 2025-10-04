@@ -1,19 +1,12 @@
 import express from "express";
-import type { Request, Response } from "express";
 import "dotenv/config";
-import { chatController } from "./controllers/chat.controller";
+import routes from "./routes";
 
 const app = express();
-const port = process.env.PORT || 3000;
-
 app.use(express.json());
+app.use(routes);
 
-app.get("/", (req: Request, res: Response) => {
-  res.send("Hello World");
-});
-
-app.post("/api/chat", chatController.createChatHandler);
-
+const port = process.env.PORT || 3000;
 app.listen(port, () => {
   console.log(`Server is running on http://localhost:${port}`);
 });
