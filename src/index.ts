@@ -2,7 +2,7 @@
 import type { Request, Response } from "express";
 import "dotenv/config";
 import OpenAI from "openai";
-import { randomUUID } from "node:crypto";
+import { z } from "zod";
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -20,25 +20,40 @@ const client = new OpenAI({
 
 app.use(express.json());
 
+const chatBodySchema = z.object({
+  prompt: z
+    .string()
+    .trim()
+    .min(1, "prompt is required")
+    .max(1000, "prompt must be ≤ 1000 chars"),
+  conversationId: z.string().trim().uuid(),
+});
+
 app.get("/", (req: Request, res: Response) => {
   res.send("Hello World");
 });
 
 app.post("/api/chat", async (req: Request, res: Response) => {
-  const { prompt, conversationId } = req.body ?? {};
+  // const parseResult = chatRequestSchema.safeParse(req.body);
 
-  if (typeof prompt !== "string" || prompt.trim().length === 0) {
-    return res
-      .status(400)
-      .json({ error: "A non-empty prompt string is required." });
+  // if (!parseResult.success) {
+  // const errorDetails = parseResult.error.format();
+  // return res.status(400).json({
+  //   errorDetails,
+  // });
+  // }
+  const parse = chatBodySchema.safeParse(req.body);
+  if (!parse.success) {
+    const errorDetails = parse.error.format();
+    return res.status(400).json({
+      errorDetails,
+    });
   }
 
-  try {
-    const trimmedConversationId =
-      typeof conversationId === "string" ? conversationId.trim() : "";
+  const { prompt, conversationId } = parse.data;
 
-    const activeConversationId =
-      trimmedConversationId.length > 0 ? trimmedConversationId : randomUUID();
+  try {
+    const activeConversationId = conversationId;
 
     const previousResponseId =
       conversationLastResponseId.get(activeConversationId);
