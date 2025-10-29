@@ -3,12 +3,13 @@ import type { Request, Response } from "express";
 import "dotenv/config";
 import OpenAI from "openai";
 import { z } from "zod";
+import { conversationRepository } from "./repositories/conversation.repository";
 
 const app = express();
 const port = process.env.PORT || 3000;
 const apiKey = process.env.OPENAI_API_KEY;
 
-const conversationLastResponseId = new Map<string, string>();
+// Conversation repository is imported from conversation.repository.ts
 
 if (!apiKey) {
   throw new Error("Missing OPENAI_API_KEY environment variable.");
@@ -56,7 +57,7 @@ app.post("/api/chat", async (req: Request, res: Response) => {
     const activeConversationId = conversationId;
 
     const previousResponseId =
-      conversationLastResponseId.get(activeConversationId);
+      conversationRepository.getPreviousResponseId(activeConversationId);
 
     const response = await client.responses.create({
       model: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
@@ -68,7 +69,7 @@ app.post("/api/chat", async (req: Request, res: Response) => {
         : {}),
     });
 
-    conversationLastResponseId.set(activeConversationId, response.id);
+    conversationRepository.setPreviousResponseId(activeConversationId, response.id);
 
     return res.json({
       message: response.output_text,
