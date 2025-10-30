@@ -1,23 +1,11 @@
 ﻿import express from "express";
 import type { Request, Response } from "express";
 import "dotenv/config";
-import OpenAI from "openai";
 import { z } from "zod";
-import { conversationRepository } from "./repositories/conversation.repository";
+import { chatService } from "./services/chat.service";
 
 const app = express();
 const port = process.env.PORT || 3000;
-const apiKey = process.env.OPENAI_API_KEY;
-
-// Conversation repository is imported from conversation.repository.ts
-
-if (!apiKey) {
-  throw new Error("Missing OPENAI_API_KEY environment variable.");
-}
-
-const client = new OpenAI({
-  apiKey,
-});
 
 app.use(express.json());
 
@@ -46,34 +34,23 @@ app.post("/api/chat", async (req: Request, res: Response) => {
   const { prompt, conversationId } = parse.data;
 
   try {
-    const activeConversationId = conversationId;
+    // Delegate business logic to the service layer
+    const result = await chatService.processChat({ prompt, conversationId });
 
-    const previousResponseId =
-      conversationRepository.getPreviousResponseId(activeConversationId);
+    // Check if the result is an error response
+    if ('message' in result && result.message.includes('Error')) {
+      return res.status(502).json({ error: result.message });
+    }
 
-    const response = await client.responses.create({
-      model: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
-      input: prompt,
-      temperature: 0.2,
-      max_output_tokens: 100,
-      ...(previousResponseId
-        ? { previous_response_id: previousResponseId }
-        : {}),
-    });
-
-    conversationRepository.setPreviousResponseId(activeConversationId, response.id);
-
-    return res.json({
-      message: response.output_text,
-    });
+    return res.json(result);
   } catch (error) {
     const message =
       error instanceof Error
         ? error.message
-        : "Failed to retrieve response from OpenAI.";
+        : "Failed to process chat request.";
 
     console.error("/api/chat error", error);
-    return res.status(502).json({ error: message });
+    return res.status(500).json({ error: message });
   }
 });
 
