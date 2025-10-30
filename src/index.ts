@@ -35,14 +35,6 @@ app.get("/", (req: Request, res: Response) => {
 });
 
 app.post("/api/chat", async (req: Request, res: Response) => {
-  // const parseResult = chatRequestSchema.safeParse(req.body);
-
-  // if (!parseResult.success) {
-  // const errorDetails = parseResult.error.format();
-  // return res.status(400).json({
-  //   errorDetails,
-  // });
-  // }
   const parse = chatBodySchema.safeParse(req.body);
   if (!parse.success) {
     const errorDetails = parse.error.format();
